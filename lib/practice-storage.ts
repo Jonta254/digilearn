@@ -20,3 +20,18 @@ export function parsePracticeStore(raw: string | null, allowedKeys: ReadonlySet<
     return { cards, streak: boundedInteger(value.streak, 0, 100_000), lastDay: typeof value.lastDay === "string" && /^\d{4}-\d{1,2}-\d{1,2}$/.test(value.lastDay) ? value.lastDay : "" };
   } catch { return EMPTY; }
 }
+
+export function canSafelyRewritePractice(raw: string | null, allowedKeys: ReadonlySet<string>): boolean {
+  if (raw === null) return true;
+  if (!raw || raw.length > 1_000_000) return false;
+  try {
+    const value = JSON.parse(raw) as Partial<PracticeStore>;
+    if (!value || typeof value !== "object" || !value.cards || typeof value.cards !== "object" || Array.isArray(value.cards)) return false;
+    const parsed = parsePracticeStore(raw, allowedKeys);
+    if (value.streak !== parsed.streak || value.lastDay !== parsed.lastDay || Object.keys(value.cards).length !== Object.keys(parsed.cards).length) return false;
+    return Object.entries(value.cards).every(([key, card]) => {
+      const safe = parsed.cards[key];
+      return !!card && !!safe && card.box === safe.box && card.due === safe.due && card.seen === safe.seen && card.correct === safe.correct;
+    });
+  } catch { return false; }
+}

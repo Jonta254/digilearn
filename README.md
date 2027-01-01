@@ -32,6 +32,8 @@ npm audit
 
 Before committing, run `npm run verify`, `npm audit` and `git diff --check`. No intrusive Git hook is installed.
 
+The `/api/live` endpoint verifies deployment reachability without relying on browser storage. Learning, note, practice and assessment saves preserve unreadable or conflicting local records rather than replacing them. If capacity or storage problems prevent saving, use the existing notes download or dashboard backup tools to retain readable records. The app does not silently discard old notes or assessment attempts to make room for new entries.
+
 ## Application architecture
 
 ```text
