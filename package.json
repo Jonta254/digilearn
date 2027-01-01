@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc --noEmit --incremental false",
-    "test": "tsx --test tests/**/*.test.ts",
+    "test": "node scripts/run-tests.mjs",
     "validate:content": "tsx scripts/validate-content.ts",
     "guides:pdf": "tsx scripts/export-course-guide-data.ts && python scripts/generate-course-guides.py",
     "verify:payments": "node scripts/verify-payment-freeze.mjs",
