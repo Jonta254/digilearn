@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
-import { parsePracticeStore, type PracticeCardState as CardState, type PracticeStore as Store } from "@/lib/practice-storage";
+import { canSafelyRewritePractice, parsePracticeStore, type PracticeCardState as CardState, type PracticeStore as Store } from "@/lib/practice-storage";
 import { readLocalValue, writeLocalValue } from "@/lib/learning-storage";
 
 // -- Leitner scheduling -------------------------------------------------------
@@ -189,17 +189,31 @@ export default function PracticePage() {
   const [queue, setQueue] = useState<string[]>([]);
   const [revealed, setRevealed] = useState(false);
   const [session, setSession] = useState({ reviewed: 0, got: 0, almost: 0, missed: 0 });
+  const [storageWarning, setStorageWarning] = useState(false);
+  const originalStorage = useRef<string | null>(null);
+  const storageWritable = useRef(false);
   const allKeys = useMemo(() => DECKS.flatMap((d) => d.cards.map((_, i) => keyOf(d.id, i))), []);
 
   useEffect(() => {
     setMounted(true);
-    setStore(parsePracticeStore(readLocalValue(STORAGE_KEY), new Set(allKeys)));
+    const raw = readLocalValue(STORAGE_KEY);
+    originalStorage.current = raw;
+    storageWritable.current = canSafelyRewritePractice(raw, new Set(allKeys));
+    setStorageWarning(!storageWritable.current);
+    setStore(parsePracticeStore(raw, new Set(allKeys)));
   }, [allKeys]);
 
   const persist = useCallback((next: Store) => {
     setStore(next);
-    writeLocalValue(STORAGE_KEY, JSON.stringify(next));
-  }, []);
+    const encoded = JSON.stringify(next);
+    if (!storageWritable.current || !canSafelyRewritePractice(encoded, new Set(allKeys)) || !writeLocalValue(STORAGE_KEY, encoded, originalStorage.current)) {
+      storageWritable.current = false;
+      setStorageWarning(true);
+      return;
+    }
+    originalStorage.current = encoded;
+    setStorageWarning(false);
+  }, [allKeys]);
 
   const now = Date.now();
   const getState = useCallback((k: string): CardState => store.cards[k] ?? defaultState(), [store]);
@@ -357,6 +371,7 @@ export default function PracticePage() {
       `}</style>
 
       <SiteHeader />
+      {storageWarning && <div className="storage-warning" role="status">Practice progress could not be saved safely. Current review results may not survive a reload; existing records are protected.</div>}
 
       <main id="main-content" className="practice-page">
         {/* -- DECKS VIEW -- */}

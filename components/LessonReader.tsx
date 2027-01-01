@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Course } from "@/app/courses/courses";
 import type { CourseOutlineModule, Lesson, LessonBlock, PracticalOutcome } from "@/lib/learning-types";
-import { EMPTY_PROGRESS, PROGRESS_KEY, courseProgress, parseProgress, readLocalValue, writeLocalValue } from "@/lib/learning-storage";
+import { EMPTY_PROGRESS, courseProgress, updateLocalProgress } from "@/lib/learning-storage";
 import { NoteEditor } from "./NoteEditor";
 import { AccessBadge } from "./CourseCard";
 import { SubjectDiagram } from "./SubjectDiagram";
@@ -58,30 +58,28 @@ export function LessonReader({ course, outline, durationMinutes, lesson, practic
   useModalSheet(outlineOpen, outlineRef, outlineButtonRef, closeOutline);
 
   useEffect(() => {
-    const stored = parseProgress(readLocalValue(PROGRESS_KEY));
-    const openedLessonIds = [...new Set([...stored.openedLessonIds, lesson.id])];
-    const next = { ...stored, openedLessonIds, lastVisited: { courseId: course.id, lessonId: lesson.id, visitedAt: new Date().toISOString() } };
-    setStorageAvailable(writeLocalValue(PROGRESS_KEY, JSON.stringify(next)));
-    setProgress(next);
+    const result = updateLocalProgress(EMPTY_PROGRESS, stored => ({ ...stored, openedLessonIds: [...new Set([...stored.openedLessonIds, lesson.id])], lastVisited: { courseId: course.id, lessonId: lesson.id, visitedAt: new Date().toISOString() } }));
+    setStorageAvailable(result.saved);
+    setProgress(result.progress);
   }, [course.id, lesson.id]);
 
   function updateProgress(key: "completedLessonIds" | "completedChecks") {
-    const next = { ...progress, [key]: [...new Set([...progress[key], lesson.id])] };
-    setStorageAvailable(writeLocalValue(PROGRESS_KEY, JSON.stringify(next)));
-    setProgress(next);
+    const result = updateLocalProgress(progress, stored => ({ ...stored, [key]: [...new Set([...stored[key], lesson.id])] }));
+    setStorageAvailable(result.saved);
+    setProgress(result.progress);
   }
 
   function toggleComplete() {
     if (!progress.completedLessonIds.includes(lesson.id)) return updateProgress("completedLessonIds");
-    const next = { ...progress, completedLessonIds: progress.completedLessonIds.filter(id => id !== lesson.id) };
-    setStorageAvailable(writeLocalValue(PROGRESS_KEY, JSON.stringify(next)));
-    setProgress(next);
+    const result = updateLocalProgress(progress, stored => ({ ...stored, completedLessonIds: stored.completedLessonIds.filter(id => id !== lesson.id) }));
+    setStorageAvailable(result.saved);
+    setProgress(result.progress);
   }
 
   const percent = courseProgress(progress, lessonIds);
   return <div className="learning-shell">
     <header className="learning-header"><a className="skip-link" href="#main-content">Skip to lesson content</a><Link href="/" className="wordmark" aria-label="DigiLearn home"><BrandLogo compact /></Link><nav aria-label="Learning navigation"><Link href="/courses">Courses</Link><Link href="/practice">Practice</Link><Link href="/dashboard">Dashboard</Link></nav><button ref={outlineButtonRef} className="outline-toggle" type="button" aria-expanded={outlineOpen} aria-controls="course-outline-panel" onClick={() => setOutlineOpen(!outlineOpen)}>Course outline</button></header>
-    {!storageAvailable ? <div className="storage-warning" role="status">Progress could not be saved. Check browser storage settings and available space.</div> : null}
+    {!storageAvailable ? <div className="storage-warning" role="status">Progress could not be saved safely. Existing unreadable records are protected; current changes may not survive a reload.</div> : null}
     <div className="learning-progress" aria-label={`${percent}% course progress`}><span style={{ width: `${percent}%` }} /></div>
     <div className="reader-layout">
       <aside ref={outlineRef} id="course-outline-panel" className={`course-outline ${outlineOpen ? "open" : ""}`} role={outlineOpen ? "dialog" : undefined} aria-modal={outlineOpen ? "true" : undefined} aria-label="Course outline"><button type="button" className="outline-close" onClick={closeOutline}>Close outline</button><p className="eyebrow">{course.level} - {Math.round(durationMinutes / 60)} hours</p><h2>{course.title}</h2>{outline.map((module, moduleIndex) => <section key={module.id}><h3>{moduleIndex + 1}. {module.title}</h3><ol>{module.lessons.map((item) => <li key={item.id}><Link className={item.id === lesson.id ? "active" : ""} href={`/courses/${course.id}?lesson=${item.id}`} onClick={closeOutline}>{progress.completedLessonIds.includes(item.id) ? "Completed: " : ""}{item.title}<small>{item.minutes} min</small></Link></li>)}</ol></section>)}</aside>
